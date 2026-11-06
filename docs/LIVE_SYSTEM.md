@@ -485,6 +485,57 @@ max drawdown was −14.1% (through 08-31). Live realised vol 29% (40d) / 39% (20
 strictly; the drawdown is the strategy's own risk, not leakage. Reusable: `/tmp/indep_check_1028.py` (as-of rebuild with
 pinned overlay vintage + sizing ratio + served reproduction).
 
+## 2026-11-05 — DRAWDOWN −22.5% FROM THE 10-09 PEAK (65,745 → 50,950); rules verified; owner review (21:30-23:30 ET)
+**Path:** 10-28 61,007 → 10-29 −2.87% → 10-30 −4.66% → 11-02 −4.16% → 11-03 +1.20% → 11-04 +0.85% → 11-05 −7.79% (50,950). −22.5% from peak,
+−4.3% vs the first NAV record in the file (07-30 53,223; ≈ −1.4% vs the 07-22 51,683 quoted on 10-28), −17.4% since the 09-09 tranche deploy.
+SPY −4.6% / QQQ −12.3% / XLK −16.5% / IWM −1.6% since 10-09; the momentum leaders LITE −51%, MXL −51%, SNDK −45%, AXTI −44%, MU −32%.
+**Rules executed (verified against settled prices, engine log and broker):** stops at the 15:50 window: 11-02 book 0 AXTI (−40.1%, 48.20 ≤ 48.27)
+and SNDK; 11-05 AXTI b1, CORT b1+2, LITE b1+2+3, MXL b3, SNDK b1+2+3 — every logged peak equals the 15:50 price of a day on which that book
+held the name (books keep a name's peak through rebuilds), every trigger close ≤ 0.6×peak, fills within 1-3% of the close; no intraday-high
+contamination. **MU closed 656.39 < its line 663.88 (peak 1106.475 in books 0/2/3) but was not sold: the 15:50 price was above the line —
+the by-design window gap vs the backtest's close rule; re-checked at the next 15:50.** Book 0 rebuilt 11-04 on the 11-03-close build:
+credit gate off (HY-OAS 3.43, pctile 24.8%), vol-scale 0.67 (realised 33.3%) → 1.11x, NAV/4 13,693, 32 virtual / 22 account overlay trims;
+the UMD crash flag was already ON from the 11-02 09:19 build (20d −0.0888 as of 10-30) so book 0 was built on the CRASH mix (16.7/50/33.3).
+Broker 41/41 == ledger at 21:13; NetLiq 50,593 (after-hours marks), gross 0.98x, cash +$851, cushion 1.0, no margin risk. Vol-scale replica
+reproduces the four logged values; tonight 38.1% → 0.587 → book target 0.97x. Tonight's build (11-05 close): gate PASSED 1540/1540, breadth
+56.6% (50-day SMA) → blend 0.86, UMD −0.156 CRASH, 24 BUY, Top: VSXY 0.95 | APP 0.79 | HUBS 0.73 | PODD 0.72 | ADBE 0.72 (MU is HOLD:
+below SMA200). VSXY = Victoria's Secret (VSCO renamed 2026-06-02, same CUSIP; vendor 110 bars, server patches 380 from yfinance — legit).
+**Attribution (holdings-based, exact 10-28→11-05, approximate before):** the five AI-hardware leaders −$9,295 = 63% of the −$14,795
+(MXL −3,909, LITE −1,746, SNDK −1,655, MU −1,620, AXTI −365); 68% of the drawdown came after the 10-28 book-3 rebuild lifted the leaders
+to 27.4% of NAV; the rest is software (FTNT, OKTA, NTNX, NTAP, HUBS, DDOG), healthcare flat. The 1.65x step (10-21) cost ≈0.9pp (books 2/3/0)
+to 1.4-1.6pp (incl. the 10-21 overlay trims) of the 22.5pp; the stops saved ≈$2,022 vs holding (no-stop NAV ≈48,928 = −25.6%). Residual
+semis/AI-hardware tonight 5.9% of NAV (MU 5.2% + MXL 0.7%); software 48%, healthcare 23%.
+**Is it inside the design? (cached 1.65x package curves, 8 stage-1 starts, in-sample; verifier-corrected):** the strategy sits ≥22.5% below
+its peak on 16.8% of days (26yr; ~10% of days when the S&P itself is not in a 20% bear), 8 distinct bear episodes deeper than −22.5% in
+25.7 yrs, per-start MaxDD mean −43.1% / worst −50.5%; 5 precedents of 'strategy −22.5% while SPY within 8% of its high' (2014-10, 2016-01,
+2018-11, 2021-12, 2025-03): further fall 0 to −18%, depth −24.5…−36.7%, new high in 85-524 sessions, 252-session forward +5.5…+58.8%
+(median +36%), and in 3/5 the index itself later fell 19-34%. **Strict first crossings of −22.5% (n=59, 10 episodes):** median further
+−10.7% (p10 −25.4%, worst −35.6% in 2001), final depth median −31.6%, 61% went beyond −30%, 14% beyond −40%; new high after a median 246
+sessions, 53% within 12 months, all eventually (a property of a +20% CAGR in-sample backtest). Sitting out after −22.5%: coin flip at 1 month
+(cash ahead 60%), costly at 3/6/12 months (cash ahead 15/16/12%). Speed: a fall to −22.5% in 19 sessions has 5 calendar precedents by the
+fall itself (2001-09, 2002-07, 2011-08, 2020-03, 2025-03); the 'fastest 7%' per-start statistic is unstable (verifier). **Leaders-crash
+severity (1,284 top-5 formations since 2001, replication reproduces the engine's October names exactly):** the 10-07 top-5 fell −27.65% in
+20 sessions = 0.4th percentile (3 worse/equal: 2008-08, 2011-07, 2018-10 — all inside 10-27% market corrections); the combination with the
+index within 5% of its high has NO precedent at this size (closest: Jan-2021 squeeze unwind; the same names Jun/Jul 2026 at −24%).
+**Design review (record only):** only the stop, the vol-scale and the UMD weights respond to a momentum crash and all three are reactive by
+construction (crash flag 14 sessions after the peak, acted on at the 11-04 rebuild with NAV −16.7%; vol-scale at rebuilds only; stops at
+−40% per book); every structural alternative in the record lost (>5 names, intra-cycle exits, lower mom weight, SIC/cluster caps, daily
+overlay); the prompt-gate finding was killed by event concentration; the only evidenced dial is leverage (batch 13, 24 starts: package
+1.25x 26yr +18.48%/0.776/−38.5%, 1.49x +19.71%/0.779/−41.2%, 1.65x +20.33%/0.778/−43.2%; 8yr −29.2/−31.4/−32.7% MaxDD).
+**Forward mechanics (no intervention):** vol-scale 0.55-0.59 at the 11-11 book-1 rebuild → book target 0.90-0.97x; account gross 0.88-0.94x
+after 11-11, 0.77-0.98x by 11-25; the brake first reaches 0.70 on 12-14 and 1.0 on 12-29 even with zero volatility (the 11-05 day leaves the
+40-session window 01-05); UMD crash persists through the 11-11/18/25 rebuilds even on flat prices (first possible bull build 12-02); crash
+weights cap the largest book position at ~5% of book NAV; the 11-11 rebuild ≈ 15 sells / 17 buys / ~20 overlay sells (~37% of NAV turnover),
+new book healthcare 42% / software 35% / financial 5% / semis 3% / hardware 0%. Stops within 10% of their line: DDOG b1, MU b0/2/3, FTNT
+b1/2/3 ($4.7K = 9.3% of NAV).
+**Decision given to the owner (no live change made):** the drawdown is the strategy's designed risk at this leverage, not a malfunction;
+flattening/pausing has no evidenced edge and would sell an already de-risked (0.98x, crash-mix) book; the one evidenced instrument is the
+BASE leverage (1.25x = the lowest measured setting with Sharpe intact), which phases in over the next 20 sessions and mainly limits the
+re-levering once vol normalises. Analysis: 5 of 7 workflow analysts completed (live-parity and option-backtest agents and most verifiers hit
+the session limit); the history_dd claims were adversarially verified (two 'major' corrections incorporated above); the other analysts'
+decision-critical numbers were spot-checked by hand (stops/peaks, vol-scale, broker==ledger, UMD/breadth replicas vs the server log).
+Artifacts: scratchpad wf_1105/{attribution,history_dd,episode_analogs,forward_mechanics,design_review,verify_history_dd}.
+
 ## Gold sleeve (15%, every regime) + base leverage 1.65 — BUILT, TESTED 2026-10-20; **leverage LIVE 10-21, gold NOT ENABLED (CAGR edge = two gold bull markets)**
 **Robustness check 2026-10-21 (24 starts, const 15%, 26yr):** best year (2025) neutralised → dCAGR +0.13pp (24/24); best 2
 years (2005, 2025) → +0.01pp (14/24); best 3 → −0.12pp (0/24); ex 2024-26 +0.26pp; ex the 2005-07/2009-11 gold boom
