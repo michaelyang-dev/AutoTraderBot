@@ -4235,6 +4235,39 @@ exception that makes the rule look wrong, not the typical case; the stopped name
 (MXL re-enters book 3 on 10-28 at ~3% of the book). Do not re-test stop mechanics without a genuinely new mechanism.
 Closed 2026-10-27 13:05.
 
+## Cycle 66 — EXP-068 · WASH-SALE GUARD: return cost of "no re-buy for 30 days after a December loss sale" (2026-11-10, owner: "have you backtested this to make sure that it doesn't cost much?")
+
+Context: the IBKR account is taxable (AccountType INDIVIDUAL). The overlapping books re-buy stopped/dropped names within
+30 days constantly, so most realised losses are wash sales (deferred into the replacement lot). The year-end case is the one
+that matters: a loss sold in December and re-bought by late January is pushed into the next tax year while the year's
+realised short-term gains stay taxable. Proposed live rule: for a LOSS sale dated in December, no book buys that name for 30
+calendar days. The earlier chat claim that this "costs little" was made WITHOUT a test — this cycle is that test.
+`research/EXP068_wash.py` (EXP-067 harness pattern: reps-only clean room + AST patch; average cost basis per book/name; a
+sale below basis in a guarded month records the date; at a rebuild a blocked name the book does not hold is dropped from the
+signal set with weights renormalised, a blocked name it still holds is kept but not topped up; stops/drops/trims never
+blocked). Package at the live 1.65x base, stage 1 (8 starts) both horizons; neutrality asserted (wash=None reproduces the
+EXP-067 base curve exactly; that cache is reused as 'base').
+
+| arm (vs no guard) | 8yr dCAGR / dSharpe (+) / dMaxDD · yrs · P | 26yr dCAGR / dSharpe (+) / dMaxDD · yrs · P |
+|---|---|---|
+| base package @1.65 | +34.81% / 1.079 / −32.9% | +20.42% / 0.786 / −43.1% |
+| wash_dec (December loss sales, 30d block) | +0.66pp / +0.016 (7/8) / +0.11pp · 4/8 · 80% | +0.31pp / +0.009 (8/8) / +0.84pp · 16/25 · 89% |
+| wash_all (same guard every month — upper bound) | −6.89pp / −0.137 (0/8) / −1.14pp · 1/8 · 5% | not run (dead on the 8yr: 2021 −29.8pp) |
+
+Activity (per start, mean): 8yr 176 guarded loss sales / 43 blocked buys / 41 blocked top-ups out of 7,226 sells; 26yr 511 /
+106 / 132 out of 23,156. Years: 8yr 2022 +4.3 carries the sign (2019 −0.9, 2023 −1.1); 26yr 2003 +3.1, 2022 +4.2, 2021 −1.9,
+2023 −1.2 — i.e. NOISE around zero with two good years; under the year-concentration bar this is "no measurable cost",
+NOT a return improvement. The all-year guard is the mirror of EXP-067: being locked out of a loss-sold name for 30 days is
+expensive (2021), so the guard must stay December-only.
+
+**Coverage caveat (the important number):** of the December loss sales, 113/176 (8yr) and 325/511 (26yr) ≈ 64% already
+have a replacement lot bought in the PRIOR 30 days by another book and still held — those are wash sales under the
+30-days-BEFORE leg and the guard cannot un-buy them. The simple guard therefore keeps only ~36% of December loss EVENTS
+(count, not dollars) in the current tax year. A guard that also covers the before-leg would have to block loss SALES or sell
+every book's lot — not tested, and blocking sales touches the stop rule (EXP-067: do not).
+**Decision: owner's call.** Return cost ≈ 0 on both horizons (stage 1); benefit = roughly a third of December loss events
+recognised in-year instead of deferred. Not deployed; no live change. Closed 2026-11-10.
+
 ## Next
 
 Running: EXP-001 26yr · EXP-001b (capital + live-sizing control) · EXP-003 (I-21 filter vs
