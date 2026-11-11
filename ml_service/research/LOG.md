@@ -4268,6 +4268,55 @@ every book's lot — not tested, and blocking sales touches the stop rule (EXP-0
 **Decision: owner's call.** Return cost ≈ 0 on both horizons (stage 1); benefit = roughly a third of December loss events
 recognised in-year instead of deferred. Not deployed; no live change. Closed 2026-11-10.
 
+## Cycle 67 — EXP-069 · AFTER-TAX BACKTEST of the wash-sale rule and its fixes (2026-11-10, owner: "go do full honest backtest to see what is the best solution here")
+
+EXP-068 measured only the PRE-tax cost of a guard. This cycle measures after-tax wealth. `research/EXP069_tax.py`: the
+clean-room engine logs every trade (neutrality asserted, curve identical); an account-level tax-lot simulator applies the
+wash-sale rule on both legs (lots acquired within 30 days before — still held, not sold in the same sale, not already used —
+or after; disallowed loss added to the replacement lot's basis; a December loss matched by a January buy leaves the December
+year). Yearly tax = ST rate x net ST + LT rate x net LT after netting and carry-forward, paid at year end out of the account.
+Simulator validated: realised totals identical to the cent across FIFO/LIFO/HIFO with and without the rule on a closed book
+(389,643.79), three hand cases correct. Package @1.65, **all 24 starts, both horizons**. Rates 24/32/37% ST, 15/15/20% LT.
+
+| after-tax CAGR @32% (d vs base/FIFO, starts better) | 8yr | 26yr |
+|---|---|---|
+| pre-tax (an IRA) | +36.77% | +20.36% |
+| base, FIFO (IBKR default), wash rule | +24.79% | +13.59% |
+| base, FIFO, NO wash rule (counterfactual = cost of the rule) | +0.44pp 24/24 | +0.17pp 24/24 |
+| base, LIFO | +0.83pp 24/24 | +0.39pp 24/24 |
+| base, HIFO (highest cost) | +0.90pp 24/24 | +0.43pp 24/24 |
+| December guard (wash_dec), FIFO | +0.36pp 20/24 | +0.21pp 24/24 |
+| December guard, HIFO | +1.28pp 24/24 | +0.65pp 24/24 |
+| December guard + sell every book's lot (exit_dec), FIFO | +0.14pp 17/24 | −0.01pp 13/24 |
+| exit_dec, HIFO | +0.92pp 24/24 | +0.35pp 24/24 |
+
+Liquidation-adjusted (everything sold at the end at the 32% rate, so deferral is not counted as permanent): LIFO +0.74 /
++0.37pp, HIFO +0.79 / +0.40pp, guard+HIFO +1.18 / +0.62pp — all 24/24. At 24% / 37% the ordering is identical.
+
+**Findings.** (1) The wash-sale rule itself is a SMALL cost: 0.44pp (8yr) / 0.17pp (26yr) of after-tax CAGR, although it
+disallows ~50% of gross realised losses at the time (they come back through basis). (2) The big number is ordinary
+short-term tax: 12.0pp (8yr) / 6.8pp (26yr) of CAGR at 32% — the rule is ~3% of the tax drag. (3) **Lot method is the best
+lever and needs no engine change**: LIFO/HIFO beat FIFO on 24/24 on both horizons, after liquidation too (smaller gains
+realised first; ~4% of gains become long-term; disallowed share falls 51% -> 31% under LIFO). HIFO ≈ LIFO within 0.05pp.
+(4) The December guard does almost nothing FOR TAXES: disallowed share 51.2% -> 50.1%; its after-tax gain (+0.36/+0.21pp)
+is its pre-tax edge (+0.50/+0.28pp) x (1 − rate), and that pre-tax edge is two years (2022, 2003; EXP-068) — treat as zero.
+(5) exit_dec (the before-leg fix) is worthless: −0.16/−0.18pp pre-tax and no tax gain. (6) Year-end mismatch is real but
+episodic: extra taxable income from the rule, % of year-start NAV, base/FIFO: 2021 +6.9/+7.1, 2026 (to 08-31) +4.8/+5.0,
+2018 +2.2, 2024 +2.2; negative the following years (2022 −1.4, 2023 −2.6/−3.0) — i.e. a one-year shift, mostly returned.
+Caveats: in-sample engine; no state tax, no $3k ordinary offset, no refunds; costs not added to basis; holding-period
+tacking ignored; HIFO ranks on wash-adjusted basis; IBKR's lot-method menu and its exact matching must be confirmed in
+Tax Optimizer by the owner. **Decision: owner's.** Recommended: switch the IBKR default lot-matching method to LIFO or
+Highest Cost (account setting, no engine/strategy change); do NOT build the guard or the exit rule; an IRA is the only
+thing that touches the 7-12pp. No live change made. Closed 2026-11-10.
+
+### Live note 2026-11-10 (owner: Telegram says "bearish", "we are continuing to lose money")
+The BEARISH label is the Alpaca paper mirror's SPY trend label (server/tradingEngine.js computeRegime: below SMA200 =>
+BEARISH, sticky until 3 days above SMA50; SPY 746 vs SMA50 765 / SMA200 731); the IBKR engine has no such rule. Live:
+breadth 61.9-63.5% (blend 1.00), UMD crash ON (−0.11), vol-scale 0.58, credit OFF; broker == ledger 41/41, gross 0.98x;
+15:50 stop check ran 11-09 and 11-10, nothing triggered; 00:18 ET watchdog restart clean (overnight NAV seed overwritten at
+the 16:05 close by design). NAV 11-05 50,950 / 11-06 49,944 / 11-09 51,076 / 11-10 50,299 — flat since 11-05 (−23.5% from
+the 10-09 peak). Book 1 rebuilds 11-11.
+
 ## Next
 
 Running: EXP-001 26yr · EXP-001b (capital + live-sizing control) · EXP-003 (I-21 filter vs
