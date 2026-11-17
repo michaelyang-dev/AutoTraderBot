@@ -536,6 +536,19 @@ the session limit); the history_dd claims were adversarially verified (two 'majo
 decision-critical numbers were spot-checked by hand (stops/peaks, vol-scale, broker==ledger, UMD/breadth replicas vs the server log).
 Artifacts: scratchpad wf_1105/{attribution,history_dd,episode_analogs,forward_mechanics,design_review,verify_history_dd}.
 
+## 2026-11-17 — new live low −25.2% from the 10-09 peak (65,745 → ~49,200 intraday); rules re-verified
+
+Path since 11-05: 50,950 / 49,944 / 51,076 / 50,299 / 51,320 / 50,886 / 50,932 / 50,418 (11-16) / ~49,200 (11-17 12:15 ET).
+Flat for eight sessions, then SPY itself broke its 200-day (728.6 vs 732.3; −6.5% from its high, −3.8% in three sessions).
+Verified read-only 11-17: broker == ledger 43/43; gross 0.92x of NAV; vol-scale 0.57 (base 1.65 → ~0.94x target); credit gate
+OFF (HY OAS 3.23); UMD crash flag ON (−0.083), breadth 57.5% (blend 0.90); all 91 book holdings carry a peak, none at or
+below its 40% line at the 11-16 close (closest FTNT −37% books 2/3, MU −35% books 0/2/3); 15:50 stop check ran 11-16; book 1
+rebuilt 11-11, book 2 due 11-18; signals fresh. Open owner task: the quarterly fundamentals upload (file still 09-07).
+Backtest context (package @1.65, 24 starts, IN-SAMPLE, starts share the same episodes — ~3 independent episodes on the 8yr,
+~7 on the 26yr): MaxDD mean −32.5% (8yr) / −43.1% (26yr), worst start −53.4%; 13-15% of all 6-month windows contain a
+drawdown ≥25.2%; after a first crossing of −25.2% the further fall was median −6…−7% (26yr p10 −21%, worst −37%), final depth
+median −31%, beyond −30% in 65-75%, beyond −40% in 12% (26yr); new high after a median 260-340 sessions. No live change.
+
 ## Gold sleeve (15%, every regime) + base leverage 1.65 — BUILT, TESTED 2026-10-20; **leverage LIVE 10-21, gold NOT ENABLED (CAGR edge = two gold bull markets)**
 **Robustness check 2026-10-21 (24 starts, const 15%, 26yr):** best year (2025) neutralised → dCAGR +0.13pp (24/24); best 2
 years (2005, 2025) → +0.01pp (14/24); best 3 → −0.12pp (0/24); ex 2024-26 +0.26pp; ex the 2005-07/2009-11 gold boom
