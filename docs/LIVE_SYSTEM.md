@@ -258,6 +258,26 @@ a hole ever exceeds the fill limit, the engine still refuses to rebalance on a d
 
 ---
 
+## WRDS refresh 2026-11-30 — Sep-quarter fundamentals DEPLOYED (17:53 ET build)
+
+**Pull:** Compustat NA → Fundamentals Quarterly, datadate 2015-01→2026-11, entire database, C / INDL+FS / STD / Fiscal /
+USD / Active+Inactive, csv.zip (WRDS returned all columns; FS ticked but **0 FS rows returned** → the ~25 FS-format
+financials stay carried from the old file, unchanged gap). rdq through 2026-11-27 (Oct 1,531 / Nov 2,578 reports).
+**Build (same method as 09-07):** filter INDL/STD/C/USD, `drop_duplicates(["gvkey","datadate"], keep="first")` in WRDS file
+order (this rule reproduces the 09-07 file on 150/154 duplicate quarters), gvkey cast to the old float-string form, the 31
+live columns/dtypes/order, back-filled with every old (tic, datadate) the pull lacks → 572,486 rows (472,954 new + 99,532
+carried), unique on (tic, datadate), every old key present. **Through `compustat_rows.live_rows` on the 1,503-name SP1500
+pool: 1,457 newer quarter, 40 unchanged (Oct-quarter reporters not out yet: AVGO/CRM/LULU/MRVL/NTAP…), 0 older.**
+**Accuracy:** overlapping quarters 96–98% identical (normal restatements); ROE (niq·4/seqq) vs the independent EDGAR
+overlay on the same quarter **99.8% agree (n=1,058, 2% tol)**; EDGAR d2e "disagreements" are EDGAR's own 0.0 extraction
+failures (known, research-only field).
+**Deploy:** staged 14:59, swapped 16:10 ET after the close on box + local (old file kept as
+`compustat_fundamentals_quarterly.bak-2026-09-07.parquet`, md5 1d6d9516…; new md5 1769c991…); loaded by the scheduled 17:50
+restart: `Fundamentals loaded from WRDS Compustat (13357 tickers)` (was 13,232), coverage roe 94.7% / gross_margin 99.3%,
+EDGAR overlay roe fresh symbols 1,255 → 92 (expected: Compustat now carries the Sep quarter). First rebuild on it: book 0,
+2026-12-03. IBES / short-interest files are NOT used live (EPS_BOOST_ENABLED=False, SI loader commented out) — only this
+one file needs the quarterly refresh.
+
 ## WRDS refresh 2026-09-07 — fundamentals DEPLOYED; daily price panel added; what WRDS can and cannot give us now
 
 **Deployed live (box + local, signal-server restarted):** `compustat_fundamentals_quarterly.parquet`

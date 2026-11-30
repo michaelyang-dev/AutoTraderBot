@@ -1,5 +1,15 @@
 # WRDS Quarterly Download Guide
 
+> **CURRENT PROCEDURE (2026-11-30) — supersedes the rest of this file.** Only ONE file is used live:
+> **Compustat Fundamentals Quarterly** (IBES: EPS_BOOST_ENABLED=False; short interest: loader commented out).
+> Pull: datadate 2015-01 → current month, *Search the entire database*, screens C / INDL+FS / STD / Fiscal / **USD only**
+> / Active+Inactive, csv + zip + YYYY-MM-DD. Variables: gvkey tic datadate rdq atq actq ltq lctq ceqq seqq cheq rectq
+> invtq ppentq dlttq dlcq revtq saleq cogsq xsgaq xrdq oiadpq dpq niq ibq txtq epspxq cshoq prccq mkvaltq oancfy indfmt.
+> **Never scp it straight over the live file**: it must be merged (hybrid back-fill, dedup, dtypes) and checked through
+> `compustat_rows.live_rows` (0 names may go to an older quarter) — see docs/LIVE_SYSTEM.md "WRDS refresh 2026-11-30".
+> Timing: after most quarter reports are in (~mid-Feb, mid-May, mid-Aug, mid-Nov). Swap after the close; the 17:50
+> signal-server cron restart loads it.
+
 Do this every 3 months (Jan 1, Apr 1, Jul 1, Oct 1).
 Takes ~15 minutes. 3 downloads, then 1 command to upload.
 
