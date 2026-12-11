@@ -4317,6 +4317,36 @@ breadth 61.9-63.5% (blend 1.00), UMD crash ON (−0.11), vol-scale 0.58, credit 
 the 16:05 close by design). NAV 11-05 50,950 / 11-06 49,944 / 11-09 51,076 / 11-10 50,299 — flat since 11-05 (−23.5% from
 the 10-09 peak). Book 1 rebuilds 11-11.
 
+## Cycle 68 — EXP-070 · IBKR design vs the Alpaca paper mirror's design (2026-12-10, owner: "check if this strategy is actually better than the alpaca one")
+
+Both live engines trade the same :5001 v12 signals at the same 1.65x base, vol-scale (0.2235), 15% cap, 40% stop
+(tradingEngine.js: legacy JS momentum/MR/mega-cap slots = 0; circuit breakers inert; the SPY<50-SMA filter only gates the
+dead legacy momentum). Structural difference = books: IBKR 4 x NAV/4, stride 5 (package) vs Alpaca 1 book, rebuilt every 20.
+`research/EXP070_books.py`, reps-only engine, 24 starts, both horizons, END 2026-08-31, same run for both arms.
+
+| | 8yr ibkr | 8yr alpaca | 26yr ibkr | 26yr alpaca |
+|---|---|---|---|---|
+| CAGR (sd over starts) | +36.85% (3.75) | +32.26% (6.95) | +20.38% (1.77) | +18.17% (4.79) |
+| Sharpe | 1.119 | 0.953 | 0.785 | 0.686 |
+| MaxDD mean (worst) | −32.5% (−34.8) | −39.4% (−46.9) | −43.1% (−53.4) | −51.9% (−65.0) |
+| days ≥25% below peak | 3.5% | 12.9% | 11.4% | 21.9% |
+
+ibkr − alpaca: 8yr dCAGR +4.59pp (15/24), dSharpe +0.167 (22/24), dMaxDD +6.86pp (19/24), all-three-worse 0/24;
+26yr +2.21pp (17/24), +0.099 (18/24), +8.84pp (20/24), all-three better 15/24 / worse 2/24.
+**Year concentration (owner's bar): the CAGR edge FAILS it** — 8yr yearly gap +3.08pp, without best 1/2/3 years
++1.59/+0.99/+0.45pp (2020 +13.6pp); 26yr +0.95pp → +0.62/+0.38/+0.16pp (2008 +9.0, 2020 +6.2, 2015 +5.2; 2023 −5.2, 2024 −6.9).
+**Verdict:** the tranched design is the better RISK design (Sharpe, drawdown depth/frequency, start-date dispersion halved,
+both horizons) — consistent with the 09-13 tranche verdict ("risk-shaping, not proven alpha"); do not claim more return.
+Live agrees in direction: 09-08→12-10 IBKR −23.4% vs Alpaca −30.9%; 10-09 peak → 12-10 −28.3% vs −31.1%.
+Not modelled: fractional (Alpaca) vs whole shares (IBKR).
+
+**OPEN — reproducibility drift:** the ibkr arm reproduces EXP-069's stage2 base on only 13/24 (8yr) and 8/24 (26yr) starts.
+8yr diverging starts split on 2022-11-16 or 2023-07-26, end wealth −0.05…+2.1%, mean CAGR +0.08pp. Today's engine is
+deterministic (8 fresh runs, PYTHONHASHSEED 0/1/2/3/7/11/42/123 identical; EXP-068 and EXP-069 patched engines run today
+give the same number as reps-only), EXP-067 (10-27) and EXP-069 (11-10) agree with each other; no input file, source file,
+library or OS changed (mtime AND ctime checked; audit-hook list of opened files). Cause unknown; 50x smaller than the
+gap measured here; any re-quote of pre-11-10 canonical numbers should be re-run first.
+
 ## Next
 
 Running: EXP-001 26yr · EXP-001b (capital + live-sizing control) · EXP-003 (I-21 filter vs
