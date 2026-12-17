@@ -2211,6 +2211,59 @@ class IBKREngine:
             return None
 
     @staticmethod
+    def _alpaca_baseline_from(cash, poss, bars, fills, use_prev=True, official_prev=False):
+        """Alpaca equity at the START of the session the bars describe (use_prev=True: the previous
+        session's close) or at the END of it (use_prev=False: that session's close), rebuilt from the
+        account itself. Pure — no I/O, unit-testable.
+
+        WHY not acct['last_equity']: found WRONG 2026-12-17 — Alpaca reported last_equity 985,699 (and a
+        1D portfolio-history bar of 970,477) for the 12-16 close, while cash + positions x official close
+        was 1,016,647 and the hourly history said ~1,017,900, so /pnl and /daily showed +6.7% on a +3.4%
+        day. Formula (exact, ignoring fees): base = cash_now + sum(qty_now x prev) + sum(buys q x (fill -
+        prev)) - sum(sells q x (fill - prev)), i.e. undo today's trades at their fill prices. Names
+        without a price are counted at their current market value (no move). None when >20% of
+        holdings, or any filled name, lack a price — the caller then shows n/a, never a wrong number.
+        official_prev=True (market open): the position's lastday_price = the OFFICIAL previous close
+        (IEX prevDailyBar differed by 0.12% of the book on 2026-12-17); it resets in Alpaca's evening
+        processing, so after hours the IEX bar is used."""
+        key = "prev" if use_prev else "close"
+        base, missing = float(cash or 0), 0
+        for p in poss or []:
+            b = bars.get(p["symbol"]) or {}
+            off = float(p.get("lastday_price") or 0) if (use_prev and official_prev) else 0
+            px = off or b.get(key) or (float(p.get("lastday_price") or 0) if use_prev else 0)
+            if px:
+                base += float(p["qty"]) * float(px)
+            else:
+                missing += 1
+                base += float(p.get("market_value") or 0)
+        if poss and missing > 0.2 * len(poss):
+            return None
+        if use_prev:
+            held_off = ({p["symbol"]: float(p.get("lastday_price") or 0) for p in poss or []}
+                        if official_prev else {})
+            for f in fills or []:
+                pv = held_off.get(f.get("symbol")) or (bars.get(f.get("symbol")) or {}).get("prev")
+                if not pv:
+                    return None
+                sgn = 1.0 if str(f.get("side", "")).lower() == "buy" else -1.0
+                base += sgn * float(f["qty"]) * (float(f["price"]) - float(pv))
+        return base
+
+    def _alpaca_baseline(self, acct, poss, bars, session_day, use_prev=True):
+        """I/O wrapper: fetches that session's FILL activities (and prices for names sold out today)."""
+        fills = []
+        if use_prev and session_day:
+            fills = self._alpaca_get(f"/v2/account/activities/FILL?date={session_day}&page_size=100")
+            if fills is None:
+                return None
+            need = [f.get("symbol") for f in fills if f.get("symbol") and f.get("symbol") not in bars]
+            if need:
+                bars.update(self._alpaca_daily_bars(need))
+        return self._alpaca_baseline_from(acct.get("cash", 0), poss, bars, fills, use_prev,
+                                          official_prev=self.is_market_open())
+
+    @staticmethod
     def _ibkr_fallback_bars(items, snap, today):
         """Price the IBKR book WITHOUT the Alpaca data API: px = IBKR's own portfolio mark
         (ib.portfolio() marketPrice), prev = the last 4pm close snapshot's value/qty. Only
@@ -2552,27 +2605,38 @@ class IBKREngine:
         acct = self._alpaca_get("/v2/account")
         if acct:
             try:
-                eq = float(acct.get("equity", 0)); le = float(acct.get("last_equity", 0))
+                # Baselines are rebuilt from cash + positions (+ today's fills), NOT Alpaca's
+                # last_equity, which was found stale 2026-12-17 (see _alpaca_baseline_from).
+                eq = float(acct.get("equity", 0))
                 poss = self._alpaca_get("/v2/positions") or []
                 rows, nav_shown, tag = [], eq, "live"
+                bars = self._alpaca_daily_bars([p["symbol"] for p in poss])
+                na = f"⚪ {'Today':<10}│{'n/a':>9} │ <i>no prices</i>"
                 if not mkt_open:
-                    bars = self._alpaca_daily_bars([p["symbol"] for p in poss])
                     fresh = [b for b in bars.values() if b.get("bar_date") == today]
                     if poss and fresh and len(fresh) >= len(poss) * 0.8:   # today's bars exist → real close
                         close_eq = float(acct.get("cash", 0)) + sum(
                             float(p["qty"]) * (bars.get(p["symbol"], {}).get("close")
                                                or float(p["current_price"])) for p in poss)
                         nav_shown, tag = close_eq, "4pm close"
-                        if le:
-                            rows.append(f"{self._chip(close_eq-le)} {'Today':<10}│{close_eq-le:>+9,.0f} │{(close_eq-le)/le*100:>+6.2f}%")
+                        base = self._alpaca_baseline(acct, poss, bars, today)
+                        if base:
+                            rows.append(f"{self._chip(close_eq-base)} {'Today':<10}│{close_eq-base:>+9,.0f} │{(close_eq-base)/base*100:>+6.2f}%")
+                        else:
+                            rows.append(na)
                         ah = eq - close_eq
                         rows.append(f"{self._chip(ah)} {'After-hrs':<10}│{ah:>+9,.0f} │{ah/close_eq*100:>+6.2f}%")
                     else:                                                  # pre-market / no session today
                         tag = "pre-mkt"
-                        if le:
-                            rows.append(f"{self._chip(eq-le)} {'Overnight':<10}│{eq-le:>+9,.0f} │{(eq-le)/le*100:>+6.2f}%")
-                elif le:
-                    rows.append(f"{self._chip(eq-le)} {'Today':<10}│{eq-le:>+9,.0f} │{(eq-le)/le*100:>+6.2f}%")
+                        base = self._alpaca_baseline(acct, poss, bars, None, use_prev=False)   # last session's close
+                        if base:
+                            rows.append(f"{self._chip(eq-base)} {'Overnight':<10}│{eq-base:>+9,.0f} │{(eq-base)/base*100:>+6.2f}%")
+                else:
+                    base = self._alpaca_baseline(acct, poss, bars, today)
+                    if base:
+                        rows.append(f"{self._chip(eq-base)} {'Today':<10}│{eq-base:>+9,.0f} │{(eq-base)/base*100:>+6.2f}%")
+                    else:
+                        rows.append(na)
                 if poss:
                     upl_al = sum(float(p['unrealized_pl']) for p in poss)
                     rows.append(f"{self._chip(upl_al)} {'Open P&L':<10}│{upl_al:>+9,.0f} │")
@@ -2683,9 +2747,20 @@ class IBKREngine:
             else:
                 _p, _l, ib_pct_base, _d = self._ibkr_today_pnl(ib_live_nav)
                 ib_pnl = _p
-        le = float(acct.get("last_equity", 0) or 0)
-        al_pnl = (al_nav - le) if le else None
-        al_pct_base = le or al_nav
+        # Alpaca day P&L = the session's end/now value minus its START value rebuilt from cash +
+        # positions at the previous close + that session's fills — NOT acct['last_equity'] (stale,
+        # 2026-12-17: showed +6.7% on a +3.4% day). The session is the one the bars describe.
+        al_sess = datetime.now().date().isoformat()
+        if not mkt_open:
+            _s = max((b.get("bar_date") for b in bars.values() if b.get("bar_date")), default=None)
+            if _s and _s != al_sess and poss:   # weekend/pre-market: the panel shows the LAST session
+                al_sess = _s
+                al_nav = float(acct.get("cash", 0) or 0) + sum(
+                    float(p["qty"]) * (bars.get(p["symbol"], {}).get("close") or float(p["current_price"]))
+                    for p in poss)
+        al_base = self._alpaca_baseline(acct, poss, bars, al_sess) if poss else None
+        al_pnl = (al_nav - al_base) if al_base else None
+        al_pct_base = al_base or al_nav
         if ib_err:
             out.append(f"<b>🟢 IBKR</b> — ⚠️ {ib_err}")
         elif ib_entries:

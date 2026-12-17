@@ -823,6 +823,50 @@ module.exports = function createTradingEngine({ alpaca, fetchEarningsFromFMP }) 
     }));
   }
 
+  // Account value at the PREVIOUS session's close, rebuilt from the account itself:
+  //   cash_now + Σ qty_now × lastday_price + Σ buys q×(fill−prev) − Σ sells q×(fill−prev)
+  // (i.e. today's trades undone at their fill prices). Used for the daily P&L instead of the value
+  // seen at the engine's first cycle of the day (missed the overnight gap) and instead of Alpaca's
+  // last_equity, which was found STALE on 2026-12-17 (985,699 shown for a 12-16 close of ~1,016,650).
+  // Valid during the session and at the 15:55 summary (lastday_price resets only in the evening).
+  // Returns null if anything needed is missing — callers then fall back and say so.
+  async function getPrevCloseEquity(cashNow) {
+    try {
+      await rateLimitWait();
+      const raw = await alpaca.getPositions();
+      const prev = {};
+      let base = cashNow;
+      for (const p of raw) {
+        const lp = parseFloat(p.lastday_price);
+        if (!(lp > 0)) return null;
+        prev[p.symbol] = lp;
+        base += parseFloat(p.qty) * lp;
+      }
+      const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+      await rateLimitWait();
+      const fills = await alpaca.getAccountActivities({ activityTypes: "FILL", date: day, pageSize: 100 });
+      const need = [...new Set((fills || []).map(f => f.symbol).filter(s => s && !(s in prev)))];
+      if (need.length) {
+        await rateLimitWait();
+        const snaps = await alpaca.getSnapshots(need);
+        for (const s of snaps || []) {
+          const c = parseFloat(s?.PrevDailyBar?.ClosePrice);
+          if (s?.symbol && c > 0) prev[s.symbol] = c;
+        }
+      }
+      for (const f of fills || []) {
+        const pv = prev[f.symbol];
+        if (!(pv > 0)) return null;
+        const sgn = String(f.side).toLowerCase() === "buy" ? 1 : -1;
+        base += sgn * parseFloat(f.qty) * (parseFloat(f.price) - pv);
+      }
+      return base > 0 ? base : null;
+    } catch (err) {
+      addLog(`[pnl] prev-close baseline unavailable: ${err.message}`, "error");
+      return null;
+    }
+  }
+
   async function getClock() {
     await rateLimitWait();
     const clock = await alpaca.getClock();
@@ -3546,10 +3590,19 @@ module.exports = function createTradingEngine({ alpaca, fetchEarningsFromFMP }) 
       if (minutesUntilClose <= 5) {
         const today = new Date().toISOString().split("T")[0];
         const activePos = positionsRaw.filter(p => p.symbol !== "SPY").length;
-        const dailyPnl = portfolioValue - (circuitBreaker.marketOpenValue || portfolioValue);
+        // Day P&L vs the PREVIOUS CLOSE (rebuilt from cash + positions + today's fills), not vs the
+        // first-cycle value (missed the overnight gap). Computed once per day (the summary window
+        // runs every cycle for 5 min); falls back to the open value, labelled, if unavailable.
+        if (dailyStats.prevCloseDay !== today) {
+          dailyStats.prevCloseDay = today;
+          dailyStats.prevCloseEquity = await getPrevCloseEquity(cash);
+        }
+        const pnlBase = dailyStats.prevCloseEquity || circuitBreaker.marketOpenValue || portfolioValue;
+        const pnlBaseLabel = dailyStats.prevCloseEquity ? "vs prev close" : "vs today's open (prev close unavailable)";
+        const dailyPnl = portfolioValue - pnlBase;
         // Journal: daily snapshot
         try {
-          const dailyPnlPct = circuitBreaker.marketOpenValue ? (dailyPnl / circuitBreaker.marketOpenValue) : 0;
+          const dailyPnlPct = pnlBase ? (dailyPnl / pnlBase) : 0;
           const spyClose = priceHist.SPY?.[priceHist.SPY.length - 1] || null;
           journal.writeDailySnapshot({
             date: today,
@@ -3578,7 +3631,7 @@ module.exports = function createTradingEngine({ alpaca, fetchEarningsFromFMP }) 
         // Send daily/weekly summary via Telegram (once per day)
         if (!dailyStats.summarySent) {
           dailyStats.summarySent = true;
-          const dailyPnlPct = circuitBreaker.marketOpenValue ? (dailyPnl / circuitBreaker.marketOpenValue * 100) : 0;
+          const dailyPnlPct = pnlBase ? (dailyPnl / pnlBase * 100) : 0;
           const spyIdlePos = positionsRaw.find(p => p.symbol === "SPY");
           const spyIdleValue = spyIdlePos ? spyIdlePos.market_value : 0;
           const etDay = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" })).getDay();
@@ -3592,7 +3645,7 @@ module.exports = function createTradingEngine({ alpaca, fetchEarningsFromFMP }) 
             const weeklyPnlPct = (weeklyPnl / dailyStats.weekStartValue * 100);
             summary += `\nWeekly P&L: ${weeklyPnl >= 0 ? "+" : ""}$${weeklyPnl.toFixed(0)} (${weeklyPnlPct >= 0 ? "+" : ""}${weeklyPnlPct.toFixed(2)}%)`;
           }
-          summary += `\nDaily P&L: ${dailyPnl >= 0 ? "+" : ""}$${dailyPnl.toFixed(0)} (${dailyPnlPct >= 0 ? "+" : ""}${dailyPnlPct.toFixed(2)}%)`;
+          summary += `\nDaily P&L: ${dailyPnl >= 0 ? "+" : ""}$${dailyPnl.toFixed(0)} (${dailyPnlPct >= 0 ? "+" : ""}${dailyPnlPct.toFixed(2)}%) ${pnlBaseLabel}`;
           summary += `\nPositions: ${activePos}/${RISK.MAX_OPEN_POSITIONS}`;
           summary += `\nTrades today: ${dailyStats.buys} buys, ${dailyStats.sells} sells`;
           summary += `\nWin/Loss: ${dailyStats.wins}/${dailyStats.losses}`;
