@@ -258,6 +258,26 @@ a hole ever exceeds the fill limit, the engine still refuses to rebalance on a d
 
 ---
 
+## 🔴 2026-12-17 — IB Gateway 10.46.1c declared UNSUPPORTED by IBKR → all-morning outage; upgraded to `stable` 10.50.1l
+
+**What happened:** 00:12 ET IBKR dropped the session (error 1100). Every later login: password OK, IB Key push approved
+(launcher.log "Authentication completed … authenticated=true"), then an untitled post-login dialog, IBC "exit in 60 s"
+(code 1111), restart → another push to the owner, plus IBKR "too many failed login attempts" lockouts. The dialog text
+(encrypted log; read via a view-only VNC screenshot): *"The version of the application you are running, 1046.1c, is no
+longer supported."* Engine offline 00:12–13:26 ET; no orders, positions held.
+**Fix:** old container kept as `ibgateway_old_10461c` (stopped, restart=no — unsupported, deletable); new `ibgateway` =
+`ghcr.io/gnzsnz/ib-gateway:stable` (10.50.1l), --network host, --restart always, the same 8 envs + `TWOFA_DEVICE=IB Key`
+(replaces the 11-30 in-container template edit). Login 13:26:07, engine connected 13:26:20. Use `stable`, not a
+'latest'-channel build (10.46.1c lasted ~6 months).
+**Book 2 (due today) rebuilt by the engine's catch-up at 13:26–13:30 ET** (first rebalance check of the day), not at the
+open. Verified: signals as of the 12-16 close (every build today identical to the 12-16 18:26 build: 24 BUY, breadth 25.6%,
+blend 0.00; the universe is cached per as-of date, so the partial-session guard had nothing to drop); book 2 = exactly the
+24 BUY names; gross 1.118x vs target 1.12x (vol-scale 0.68 × 1.65), every name within rounding of prob/Σprob × 1.12
+(MRNA 12.4% largest); credit gate off (HY-OAS 3.91, 38th pctile); broker == ledger 47/47; next book 3 on 12-24.
+**Alpaca numbers:** Alpaca's `last_equity` and its 1D portfolio-history are stale/shifted (12-16 close shown 970k vs true
+~1,017k from hourly history and cash + positions × lastday_price), so "Alpaca gains more" readings are inflated. Corrected
+10-09 → 12-16: IBKR −29.9%, Alpaca −33.0%; 11-20 → 12-16: −0.8% vs −2.5%; 12-17 intraday +3.7% vs +3.4%.
+
 ## WRDS refresh 2026-11-30 — Sep-quarter fundamentals DEPLOYED (17:53 ET build)
 
 **Pull:** Compustat NA → Fundamentals Quarterly, datadate 2015-01→2026-11, entire database, C / INDL+FS / STD / Fiscal /
